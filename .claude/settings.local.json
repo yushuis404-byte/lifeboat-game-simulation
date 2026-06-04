@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(\"C:\\\\Users\\\\Lenovo\\\\AppData\\\\Local\\\\Temp\\\\gh_cli\\\\bin\\\\gh.exe\" repo *)",
+      "Bash(git remote *)",
+      "Bash(git push *)",
+      "Bash(C:\\\\Users\\\\Lenovo\\\\AppData\\\\Local\\\\Temp\\\\gh_cli\\\\bin\\\\gh.exe api *)"
+    ]
+  }
+}
