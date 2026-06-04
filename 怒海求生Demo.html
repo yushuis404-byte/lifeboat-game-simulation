@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>怒海求生 · 模拟推演</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a18;--bg2:#141428;--bg3:#1a1a36;--card:#1e2a45;
+  --text:#e8e8e8;--text2:#8890a8;--text3:#4a5568;
+  --love:#ff6b81;--hate:#ff4757;--gold:#ffd700;--gold2:#b8860b;
+  --good:#4a9eff;--evil:#ff4757;--success:#4ade80;--fail:#f87171;
+  --neutral:#3a4a6a;--wood:#8b6914;--sea:#0d6080;
+}
+body{
+  font-family:"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  background:var(--bg);color:var(--text);
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  padding:16px;overflow-x:hidden;
+}
+/* ── Setup ── */
+#setupScreen{max-width:780px;width:100%;margin-top:80px;text-align:center}
+.title{font-size:2.2rem;font-weight:700;margin-bottom:6px;
+  background:linear-gradient(90deg,var(--gold),var(--love),var(--good));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.subtitle{color:var(--text2);margin-bottom:36px;font-size:1rem;line-height:1.7}
+.btn{padding:12px 36px;border:none;border-radius:8px;font-size:1rem;font-weight:600;
+  cursor:pointer;transition:all .25s ease;letter-spacing:1px}
+.btn-primary{background:var(--good);color:#fff;min-width:180px}
+.btn-primary:hover:not(:disabled){background:#3a8eef;box-shadow:0 4px 14px rgba(74,158,255,.35);transform:translateY(-2px)}
+.btn-primary:disabled{opacity:.3;cursor:not-allowed}
+
+/* ── Game Screen ── */
+#gameScreen{display:none;max-width:1000px;width:100%;position:relative}
+.game-header{display:flex;align-items:center;justify-content:space-between;
+  padding:10px 18px;background:var(--bg2);border-radius:10px;margin-bottom:10px;
+  flex-wrap:wrap;gap:10px}
+.round-badge{font-size:.9rem;font-weight:700;color:var(--gold);letter-spacing:2px;
+  background:rgba(255,215,0,.08);padding:5px 14px;border-radius:16px}
+.phase-badge{font-size:.8rem;color:var(--text2);padding:4px 12px;
+  border:1px solid var(--neutral);border-radius:12px}
+.sg-tracker{display:flex;align-items:center;gap:5px}
+.sg-label{font-size:.75rem;color:var(--text2);letter-spacing:1px}
+.sg-d{width:18px;height:18px;border-radius:50%;
+  background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.12);
+  transition:all .4s ease;display:flex;align-items:center;justify-content:center;
+  font-size:.6rem;font-weight:700;color:var(--text3)}
+.sg-d.fill{background:var(--gold);border-color:var(--gold);color:#1a1a00;
+  box-shadow:0 0 12px rgba(255,215,0,.4)}
+
+/* ── Round pips ── */
+.rounds{position:absolute;right:4px;top:70px;display:flex;flex-direction:column;
+  gap:8px;z-index:20}
+.rpip{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-size:.75rem;font-weight:700;
+  border:2px solid var(--neutral);color:var(--text2);transition:all .4s ease;background:var(--bg2)}
+.rpip.cur{border-color:var(--gold);color:var(--gold);
+  box-shadow:0 0 10px rgba(255,215,0,.4);background:var(--bg3)}
+.rpip.done{background:var(--success);border-color:var(--success);color:#000}
+
+/* ── Board Area ── */
+.board-area{display:flex;align-items:flex-start;justify-content:center;gap:10px;margin-bottom:10px}
+
+/* Sidebar */
+.sidebar{width:148px;min-height:200px;background:rgba(20,20,40,.85);
+  border:1px solid var(--neutral);border-radius:10px;padding:10px;flex-shrink:0;
+  backdrop-filter:blur(4px);font-size:.7rem;color:var(--text2);line-height:1.55;transition:all .3s ease}
+.sidebar .sb-title{font-size:.75rem;font-weight:700;color:var(--gold);margin-bottom:6px;letter-spacing:1px}
+.sidebar .sb-entry{padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.sidebar .sb-entry:last-child{border-bottom:none}
+.sidebar .sb-round{font-weight:700;color:var(--text);margin-bottom:1px;font-size:.72rem}
+.sidebar .sb-hp{color:var(--success)}.sidebar .sb-dmg{color:var(--fail)}
+
+/* Deck Panel (right) */
+.deck-panel{width:170px;flex-shrink:0;display:flex;flex-direction:column;gap:12px}
+.deck-card{background:rgba(20,20,40,.85);border:1px solid var(--neutral);
+  border-radius:10px;padding:10px;font-size:.66rem;color:var(--text2);line-height:1.5;
+  backdrop-filter:blur(4px);transition:all .3s ease}
+.deck-card .dk-title{font-size:.75rem;font-weight:700;color:var(--gold);margin-bottom:4px;letter-spacing:1px;
+  display:flex;align-items:center;justify-content:space-between}
+.deck-card .dk-count{font-size:.65rem;color:var(--text2);font-weight:400;letter-spacing:0;
+  background:rgba(255,255,255,.06);padding:1px 8px;border-radius:10px}
+.deck-card .dk-bar{height:4px;border-radius:2px;background:rgba(255,255,255,.06);margin-bottom:6px;overflow:hidden}
+.deck-card .dk-bar-fill{height:100%;border-radius:2px;transition:width .5s ease}
+.deck-card .dk-bar-fill.nav-bar{background:var(--good)}
+.deck-card .dk-bar-fill.sup-bar{background:var(--gold)}
+.deck-card .dk-section{margin-bottom:4px}
+.deck-card .dk-section-title{font-size:.62rem;font-weight:700;color:var(--text3);letter-spacing:1px;
+  margin-bottom:3px}
+.deck-card .dk-item{font-size:.62rem;padding:1px 0;display:flex;align-items:center;gap:4px}
+.deck-card .dk-item.drawn{color:var(--text3);text-decoration:line-through}
+.deck-card .dk-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.deck-card .dk-dot.weapon{background:var(--evil)}
+.deck-card .dk-dot.survival{background:var(--good)}
+.deck-card .dk-dot.treasure{background:var(--gold)}
+.deck-card .dk-dot.nav-dot{background:var(--sea)}
+
+/* Circle Board */
+.board-wrap{position:relative;width:560px;height:560px;flex-shrink:0}
+#relSvg{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.guide-ring{fill:none;stroke:rgba(255,255,255,.03);stroke-width:1.5}
+
+/* Player nodes */
+.node{position:absolute;z-index:5;transform:translate(-50%,-50%);transition:filter .4s ease}
+.node-inner{width:74px;height:74px;perspective:600px}
+.node-card{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .7s ease}
+.node-card.flipped{transform:rotateY(180deg)}
+.node-face,.node-back{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center}
+.node-face{background:var(--bg3);border:2.5px solid var(--neutral)}
+.node-face .emoji{font-size:1.5rem;margin-bottom:1px}
+.node-face .nname{font-size:.62rem;font-weight:700;color:var(--text)}
+.node-face .seat{font-size:.5rem;color:var(--text3)}
+.node-back{transform:rotateY(180deg)}
+.node-back .ricon{font-size:1.4rem;margin-bottom:1px}
+.node-back .rname{font-size:.6rem;font-weight:700}
+.node-back .rhp{display:flex;gap:2px;margin-top:2px}
+.node-back .rhp-d{width:6px;height:6px;border-radius:50%;background:var(--success);box-shadow:0 0 3px rgba(74,222,128,.4)}
+.node-back .rhp-d.lost{background:#444;box-shadow:none}
+.node-back .ritem{font-size:.45rem;color:var(--gold);margin-top:1px;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Node states */
+.node.leader .node-inner{filter:drop-shadow(0 0 10px var(--gold))}
+.node.leader::after{content:'⚓';position:absolute;top:-16px;left:50%;
+  transform:translateX(-50%);font-size:1rem;z-index:12;
+  filter:drop-shadow(0 1px 4px rgba(255,215,0,.5));animation:bounce 1.4s ease infinite}
+.node.picked .node-inner{filter:drop-shadow(0 0 8px var(--gold))}
+.node.picked .node-face,.node.picked .node-back{border-color:var(--gold)!important}
+.node.dimmed{opacity:.25;transition:opacity .5s ease}
+.node.highlighted .node-inner{filter:drop-shadow(0 0 13px var(--gold))}
+.node.in-sea{filter:drop-shadow(0 0 14px rgba(13,96,128,.6))}
+.node.in-sea .node-face,.node.in-sea .node-back{border-color:var(--sea)!important}
+@keyframes bounce{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-3px)}}
+
+/* Badge */
+.badge{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:.6rem;font-weight:700;
+  z-index:12;animation:popBadge .35s ease}
+.badge.atk{background:rgba(255,71,87,.2);color:var(--evil);border:1.5px solid var(--evil)}
+.badge.def{background:rgba(74,158,255,.2);color:var(--good);border:1.5px solid var(--good)}
+.badge.steal{background:rgba(255,215,0,.2);color:var(--gold);border:1.5px solid var(--gold)}
+@keyframes popBadge{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+
+
+/* Supply order badge (upper-left) */
+.badge.order-badge{top:-6px;left:-6px;right:auto;
+  background:rgba(255,215,0,.18);color:var(--gold);border:1.5px solid var(--gold)}
+
+/* Mini card stacks above nodes */
+.mini-cards{position:absolute;z-index:14;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;
+  animation:cardsAppear .5s ease}
+.mini-card{width:28px;height:18px;background:linear-gradient(135deg,#1e1e3a,#2a2a50);
+  border:1.5px solid var(--gold);border-radius:3px;
+  box-shadow:0 1px 5px rgba(255,215,0,.2);
+  transition:all .4s ease;position:relative}
+.mini-card:nth-child(1){z-index:6}
+.mini-card:nth-child(2){margin-top:-14px;transform:rotate(-4deg);z-index:5}
+.mini-card:nth-child(3){margin-top:-14px;transform:rotate(3deg);z-index:4}
+.mini-card:nth-child(4){margin-top:-14px;transform:rotate(-2deg);z-index:3}
+.mini-card:nth-child(5){margin-top:-14px;transform:rotate(2deg);z-index:2}
+.mini-card:nth-child(6){margin-top:-14px;transform:rotate(-3deg);z-index:1}
+@keyframes cardsAppear{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* Supply flow line */
+.supply-flow{fill:none;stroke:var(--gold);stroke-width:2.5;stroke-dasharray:8 4;
+  stroke-linecap:round;animation:flowRight .8s linear infinite;opacity:.7}
+@keyframes flowRight{to{stroke-dashoffset:-24}}
+/* ── SVG Lines ── */
+.rel-line{fill:none;stroke-width:2;stroke-linecap:round}
+.rel-line.line-love{stroke:var(--love);stroke-dasharray:6 4;animation:dashFlow 1.2s linear infinite}
+.rel-line.line-hate{stroke:var(--hate);stroke-dasharray:4 3;animation:dashFlow .9s linear infinite}
+.rel-line.line-action{stroke:var(--gold);stroke-width:2.5;stroke-dasharray:10 5;animation:dashFlow .7s linear infinite}
+@keyframes dashFlow{to{stroke-dashoffset:-26}}
+.rel-line.line-draw{animation:drawLine .8s ease forwards}
+@keyframes drawLine{from{opacity:0;stroke-dashoffset:200}to{opacity:1;stroke-dashoffset:0}}
+.rel-label{font-size:10px;fill:var(--text2);text-anchor:middle;dominant-baseline:middle;pointer-events:none;font-weight:600}
+.rel-label-bg{fill:var(--bg);opacity:.8;rx:3}
+
+/* Info tag near node */
+.info-tag{position:absolute;z-index:15;white-space:nowrap;font-size:.58rem;font-weight:600;
+  padding:2px 7px;border-radius:10px;pointer-events:none;
+  animation:tagFadeIn .4s ease;line-height:1.3;letter-spacing:.3px}
+.info-tag.tag-love{background:rgba(255,107,129,.15);color:var(--love);border:1px solid rgba(255,107,129,.3)}
+.info-tag.tag-hate{background:rgba(255,71,87,.15);color:var(--hate);border:1px solid rgba(255,71,87,.3)}
+.info-tag.tag-info{background:rgba(74,158,255,.12);color:var(--good);border:1px solid rgba(74,158,255,.25)}
+@keyframes tagFadeIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+
+/* ── Action Area ── */
+.action-area{background:var(--bg2);border-radius:10px;padding:16px 22px;margin-bottom:10px;
+  min-height:80px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.phase-label{font-size:.72rem;color:var(--gold);letter-spacing:2px;font-weight:600}
+.step-desc{font-size:1rem;text-align:center;line-height:1.7;max-width:680px}
+.step-desc strong{color:var(--good)}
+.step-desc .evil{color:var(--evil)}
+.step-desc .gold{color:var(--gold)}
+.step-desc .success{color:var(--success)}
+.step-desc .fail{color:var(--fail)}
+#actionContent{width:100%;display:flex;flex-direction:column;align-items:center}
+
+.info-box{background:var(--bg3);border-radius:8px;padding:11px 16px;margin-top:8px;
+  border-left:3px solid var(--gold);max-width:560px;width:100%;text-align:left}
+.info-box .ib-title{font-size:.82rem;font-weight:700;color:var(--gold);margin-bottom:4px}
+.info-box .ib-text{font-size:.78rem;color:var(--text2);line-height:1.6}
+
+.quote-box{margin-top:6px;padding:9px 14px;
+  background:rgba(255,215,0,.04);border-left:3px solid var(--gold);
+  border-radius:0 8px 8px 0;font-style:italic;color:var(--text2);font-size:.82rem;
+  max-width:560px;width:100%;text-align:left}
+
+/* ── Controls ── */
+.controls{display:flex;gap:10px;align-items:center;justify-content:center}
+.nav-btn{padding:9px 22px;border:none;border-radius:8px;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .25s ease}
+.nav-btn.next{background:var(--good);color:#fff;min-width:110px}
+.nav-btn.next:hover{background:#3a8eef;box-shadow:0 3px 10px rgba(74,158,255,.3)}
+.nav-btn.prev{background:var(--bg3);color:var(--text2);border:1px solid var(--neutral)}
+.nav-btn.prev:hover{color:var(--text);border-color:var(--text)}
+.nav-btn:disabled{opacity:.3;cursor:not-allowed}
+.step-counter{color:var(--text2);font-size:.8rem;min-width:50px;text-align:center}
+
+/* ── Combat Overlay ── */
+.combat-overlay{position:fixed;inset:0;z-index:100;
+  background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;
+  backdrop-filter:blur(4px);animation:fadeIn .3s ease}
+.combat-overlay.hidden{display:none}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.combat-modal{
+  background:linear-gradient(160deg,var(--bg2),var(--bg3));
+  border:2px solid var(--gold);border-radius:14px;
+  padding:26px 30px;max-width:620px;width:92%;box-shadow:0 20px 60px rgba(0,0,0,.7)
+}
+.combat-title{text-align:center;font-size:1.3rem;font-weight:700;color:var(--evil);letter-spacing:3px;margin-bottom:16px}
+.combat-sides{display:flex;gap:16px;justify-content:center;margin-bottom:12px}
+.combat-side{flex:1;text-align:center;padding:12px 8px;border-radius:10px;background:rgba(255,255,255,.03)}
+.combat-side.attacker{border:1px solid rgba(255,71,87,.25)}
+.combat-side.defender{border:1px solid rgba(74,158,255,.25)}
+.combat-side-label{font-size:.72rem;letter-spacing:2px;margin-bottom:4px}
+.combat-side.attacker .combat-side-label{color:var(--evil)}
+.combat-side.defender .combat-side-label{color:var(--good)}
+.combat-fighter{font-size:.9rem;font-weight:700;margin-bottom:2px}
+.combat-power{font-size:2.4rem;font-weight:900;color:var(--gold);text-shadow:0 0 18px rgba(255,215,0,.4)}
+.combat-power-label{font-size:.6rem;color:var(--text3)}
+.combat-supporters{font-size:.78rem;color:var(--text2);margin-top:5px;line-height:1.6}
+.combat-result{text-align:center;font-size:1.05rem;font-weight:700;margin:12px 0;padding:8px;border-radius:8px}
+.combat-result.win{color:var(--success);background:rgba(74,222,128,.08)}
+.combat-result.lose{color:var(--fail);background:rgba(248,113,113,.08)}
+.combat-detail{font-size:.8rem;color:var(--text2);text-align:center}
+.combat-close{display:block;margin:16px auto 0;padding:10px 36px;
+  background:var(--gold);color:#1a1a00;border:none;border-radius:22px;
+  font-size:.95rem;font-weight:700;cursor:pointer;letter-spacing:2px;transition:all .2s ease}
+.combat-close:hover{background:#e6c200;box-shadow:0 3px 14px rgba(255,215,0,.35);transform:scale(1.04)}
+
+/* ── Scoring ── */
+.score-overlay{position:fixed;inset:0;z-index:100;
+  background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;
+  overflow-y:auto;padding:40px 20px;animation:fadeIn .5s ease}
+.score-overlay.hidden{display:none}
+.score-dashboard{
+  background:linear-gradient(160deg,var(--bg2),var(--bg3));
+  border:2px solid var(--gold);border-radius:14px;padding:26px;max-width:740px;width:100%
+}
+.score-title{text-align:center;font-size:1.5rem;font-weight:900;color:var(--gold);letter-spacing:4px;margin-bottom:18px}
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin-bottom:22px}
+.podium-spot{text-align:center;padding:14px;border-radius:10px;background:rgba(255,255,255,.03)}
+.podium-spot.gold{order:2;min-width:130px;border:2px solid var(--gold);box-shadow:0 0 24px rgba(255,215,0,.25)}
+.podium-spot.silver{order:1;min-width:110px;border:1px solid #aaa}
+.podium-spot.bronze{order:3;min-width:100px;border:1px solid #cd7f32}
+.podium-rank{font-size:1.8rem;margin-bottom:2px}
+.podium-name{font-size:.95rem;font-weight:700}
+.podium-role{font-size:.75rem;color:var(--text2)}
+.podium-score{font-size:1.4rem;font-weight:900;color:var(--gold)}
+.score-table{width:100%;border-collapse:collapse;margin-top:8px}
+.score-table th{text-align:left;padding:6px 10px;font-size:.68rem;letter-spacing:1px;color:var(--text3);border-bottom:1px solid rgba(255,255,255,.06)}
+.score-table td{padding:6px 10px;font-size:.8rem;border-bottom:1px solid rgba(255,255,255,.03)}
+.score-table .hl-row{background:rgba(255,215,0,.05)}
+.score-total{font-weight:900;color:var(--gold);font-size:.95rem}
+
+@media(max-width:700px){
+  .board-area{flex-direction:column;align-items:center}
+  .board-wrap{width:360px;height:360px}
+  .node-inner{width:54px;height:54px}
+  .node-face .emoji{font-size:1.1rem}.node-face .nname{font-size:.5rem}
+  .sidebar,.deck-panel{width:100%;min-height:auto}
+  .deck-panel{flex-direction:row}
+  .title{font-size:1.5rem}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ SETUP ═══ -->
+<div id="setupScreen">
+  <h1 class="title">怒海求生 · 模拟推演</h1>
+  <p class="subtitle">
+    6 名幸存者挤上救生艇，暗中各有爱恨。<br>
+    点击下方按钮，逐步观看充满背叛与博弈的生死推演。
+  </p>
+  <button class="btn btn-primary" onclick="startGame()">开始演示</button>
+</div>
+
+<!-- ═══ GAME ═══ -->
+<div id="gameScreen">
+  <div class="game-header">
+    <div class="round-badge" id="roundBadge">准备阶段</div>
+    <div class="phase-badge" id="phaseBadge">初始配置</div>
+    <div class="sg-tracker">
+      <span class="sg-label">靠岸</span>
+      <span class="sg-d" id="sg0">1</span><span class="sg-d" id="sg1">2</span>
+      <span class="sg-d" id="sg2">3</span><span class="sg-d" id="sg3">4</span>
+    </div>
+  </div>
+  <div class="rounds" id="roundPips"></div>
+
+  <div class="board-area">
+    <div class="sidebar" id="sidebar">
+      <div class="sb-title">📋 船上动态</div>
+      <div id="sbEntries"></div>
+    </div>
+    <div class="board-wrap" id="boardWrap">
+      <svg id="relSvg" viewBox="0 0 560 560" preserveAspectRatio="xMidYMid meet">
+        <circle class="guide-ring" cx="280" cy="280" r="200"/>
+        <circle class="guide-ring" cx="280" cy="280" r="140"/>
+      </svg>
+    </div>
+    <div class="deck-panel" id="deckPanel">
+      <div class="deck-card" id="deckNav">
+        <div class="dk-title">🌊 航行牌<span class="dk-count">24</span></div>
+        <div class="dk-bar"><div class="dk-bar-fill nav-bar" id="navBar" style="width:100%"></div></div>
+        <div class="dk-section">
+          <div class="dk-section-title">已抽出</div>
+          <div id="navDrawn"></div>
+        </div>
+        <div class="dk-section">
+          <div class="dk-section-title">牌堆剩余 <span id="navRemain" style="color:var(--good);font-weight:700">24</span></div>
+        </div>
+      </div>
+      <div class="deck-card" id="deckSup">
+        <div class="dk-title">💰 资源牌<span class="dk-count">42</span></div>
+        <div class="dk-bar"><div class="dk-bar-fill sup-bar" id="supBar" style="width:100%"></div></div>
+        <div class="dk-section">
+          <div class="dk-section-title">已抽出</div>
+          <div id="supDrawn"></div>
+        </div>
+        <div class="dk-section">
+          <div class="dk-section-title">牌堆剩余 <span id="supRemain" style="color:var(--gold);font-weight:700">42</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="action-area" id="actionArea">
+    <div class="phase-label" id="phaseLabel">准备开始</div>
+    <div class="step-desc" id="stepDesc">6 人局模拟推演。点击"下一步"观看。</div>
+    <div id="actionContent"></div>
+  </div>
+
+  <div class="controls">
+    <button class="nav-btn prev" id="prevBtn" onclick="prevStep()">← 上一步</button>
+    <span class="step-counter" id="stepCounter">1 / 21</span>
+    <button class="nav-btn next" id="nextBtn" onclick="nextStep()">下一步 →</button>
+  </div>
+</div>
+
+<div class="combat-overlay hidden" id="combatOverlay"></div>
+<div class="score-overlay hidden" id="scoreOverlay"></div>
+
+<script>
+// ═══════════════════════ STATE ═══════════════════════
+// ═══════════════════════ DECKS ═══════════════════════
+const navDeck=[{name:'顺风',cat:'nav',desc:'海鸥出现，无事发生',round:1},{name:'暴风雨',cat:'nav',desc:'船尾两人堕海！',round:2},
+  {name:'烈日当空',cat:'nav',desc:'全体口渴，无水壶者受1点伤害',round:2},{name:'陆地！',cat:'nav',desc:'第4只海鸥，靠岸！',round:3}];
+const supDeck=[
+  {name:'水壶',cat:'survival',desc:'口渴事件免疫',round:1,holder:'大副'},{name:'珠宝',cat:'treasure',desc:'价值3分',round:1,holder:'夫人'},
+  {name:'水壶',cat:'survival',desc:'口渴事件免疫',round:1,holder:'法国佬'},{name:'现金',cat:'treasure',desc:'价值2分',round:1,holder:'船长'},
+  {name:'救生圈',cat:'survival',desc:'可救起海中一人',round:1,holder:'先生'},{name:'小刀',cat:'weapon',desc:'武器+1',round:1,holder:'小孩'},
+  {name:'信号枪',cat:'weapon',desc:'指定一人弃最强武器',round:2,holder:'大副'},{name:'水壶',cat:'survival',desc:'口渴事件免疫',round:2,holder:'夫人'},
+  {name:'大砍刀',cat:'weapon',desc:'武器+2',round:2,holder:'船长'},{name:'医疗包',cat:'survival',desc:'治疗一人回满HP',round:2,holder:'法国佬'},
+  {name:'美术品',cat:'treasure',desc:'价值4分',round:2,holder:'先生'},{name:'现金',cat:'treasure',desc:'价值1分',round:2,holder:'小孩'},
+  {name:'珠宝',cat:'treasure',desc:'价值2分',round:3,holder:'大副'},{name:'水壶',cat:'survival',desc:'口渴事件免疫',round:3,holder:'夫人'},
+  {name:'医疗包',cat:'survival',desc:'治疗一人回满HP',round:3,holder:'船长'},{name:'匕首',cat:'weapon',desc:'武器+1',round:3,holder:'法国佬'},
+];
+const NAV_TOTAL=24,SUP_TOTAL=42;
+let drawnNav=[],drawnSup=[];
+
+
+function rSupplyOrder(data){
+  // Clean up previous
+  document.querySelectorAll('.mini-cards,.supply-flow').forEach(e=>e.remove());
+  document.querySelectorAll('.order-badge').forEach(b=>b.remove());
+  if(!data)return;
+
+  const wrap=document.getElementById('boardWrap');
+  const svg=document.getElementById('relSvg');
+
+  // Order badges + mini card stacks
+  players.forEach((pl,i)=>{
+    const pid=i+1;
+    const pos=positions[pid];
+    const node=document.getElementById('node-'+pid);
+    if(!node||!pos)return;
+
+    // Order badge
+    const badge=document.createElement('div');
+    badge.className='badge order-badge';
+    badge.textContent=data.order[pid];
+    badge.style.animationDelay=(data.order[pid]-1)*0.1+'s';
+    node.appendChild(badge);
+
+    // Mini card stack
+    const count=data.cards[pid];
+    if(count>0){
+      const stack=document.createElement('div');
+      stack.className='mini-cards';
+      stack.style.animationDelay=(data.order[pid]-1)*0.1+'s';
+      // Position above node
+      const ang=Math.atan2(pos.y-CY,pos.x-CX);
+      const sx=pos.x-60*Math.cos(ang);
+      const sy=pos.y-60*Math.sin(ang);
+      stack.style.left=(sx/560*100)+'%';
+      stack.style.top=(sy/560*100)+'%';
+      stack.style.transform='translate(-50%,-50%)';
+      for(let j=0;j<count;j++){
+        const mc=document.createElement('div');
+        mc.className='mini-card';
+        stack.appendChild(mc);
+      }
+      // Count label below stack
+      const lbl=document.createElement('div');
+      lbl.style.cssText='font-size:.55rem;color:var(--gold);font-weight:700;margin-top:2px;text-align:center';
+      lbl.textContent='x'+count;
+      stack.appendChild(lbl);
+      wrap.appendChild(stack);
+    }
+  });
+
+  // Supply flow lines
+  if(data.flow){
+    const seq=[1,2,3,4,5,6];
+    for(let k=0;k<seq.length-1;k++){
+      const p1=positions[seq[k]],p2=positions[seq[k+1]];
+      if(!p1||!p2)continue;
+      const dx=p2.x-p1.x,dy=p2.y-p1.y,dist=Math.sqrt(dx*dx+dy*dy),sh=50;
+      const x1=p1.x+(dx/dist)*sh,y1=p1.y+(dy/dist)*sh;
+      const x2=p2.x-(dx/dist)*sh,y2=p2.y-(dy/dist)*sh;
+      const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1',x1);line.setAttribute('y1',y1);
+      line.setAttribute('x2',x2);line.setAttribute('y2',y2);
+      line.classList.add('supply-flow');
+      line.style.animationDelay=k*0.12+'s';
+      svg.appendChild(line);
+    }
+  }
+}
+function rDeckPanel(){
+  // Navigation deck
+  const nRemain=NAV_TOTAL-drawnNav.length;
+  const nPct=(nRemain/NAV_TOTAL*100).toFixed(0);
+  document.getElementById('navBar').style.width=nPct+'%';
+  document.getElementById('navRemain').textContent=nRemain;
+  document.getElementById('navDrawn').innerHTML=drawnNav.length===0
+    ?'<div class="dk-item" style="color:var(--text3)">暂无</div>'
+    :drawnNav.map((c,i)=>'<div class="dk-item drawn"><span class="dk-dot nav-dot"></span>'+c.name+' <span style="font-size:.55rem;color:var(--text3)">R'+c.round+'</span></div>').join('');
+  document.querySelector('#deckNav .dk-count').textContent=nRemain;
+
+  // Supply deck
+  const sRemain=SUP_TOTAL-drawnSup.length;
+  const sPct=(sRemain/SUP_TOTAL*100).toFixed(0);
+  document.getElementById('supBar').style.width=sPct+'%';
+  document.getElementById('supRemain').textContent=sRemain;
+  document.getElementById('supDrawn').innerHTML=drawnSup.length===0
+    ?'<div class="dk-item" style="color:var(--text3)">暂无</div>'
+    :drawnSup.map(c=>'<div class="dk-item drawn"><span class="dk-dot '+c.cat+'"></span>'+c.name+' <span style="font-size:.55rem;color:var(--text3)">→'+c.holder+'</span></div>').join('');
+  document.querySelector('#deckSup .dk-count').textContent=sRemain;
+}
+
+const CX=280,CY=280,R=200;
+const players=[
+  {id:'大副',pl:'小明',emoji:'🧔',size:8,sv:4,hp:3,mhp:3,items:[],seat:0,st:'board',color:'#e74c3c',ab:'体型最大'},
+  {id:'夫人',pl:'小红',emoji:'👩',size:4,sv:8,hp:3,mhp:3,items:[],seat:1,st:'board',color:'#f472b6',ab:'珠宝翻倍'},
+  {id:'法国佬',pl:'小丽',emoji:'👨‍🦱',size:6,sv:6,hp:3,mhp:3,items:[],seat:2,st:'board',color:'#60a5fa',ab:'落水不伤'},
+  {id:'船长',pl:'小刚',emoji:'👨‍✈️',size:7,sv:5,hp:3,mhp:3,items:[],seat:3,st:'board',color:'#fbbf24',ab:'现金翻倍'},
+  {id:'先生',pl:'小华',emoji:'🤵',size:5,sv:7,hp:3,mhp:3,items:[],seat:4,st:'board',color:'#a78bfa',ab:'美术品翻倍'},
+  {id:'小孩',pl:'小美',emoji:'👧',size:3,sv:9,hp:3,mhp:3,items:[],seat:5,st:'board',color:'#34d399',ab:'偷牌不拒'},
+];
+const loveHate=[
+  {l:'夫人',h:'船长'},{l:'自己',h:'小孩'},{l:'船长',h:'大副'},
+  {l:'法国佬',h:'先生'},{l:'小孩',h:'船长'},{l:'先生',h:'夫人'},
+];
+let si=0,cR=0,cP='初始配置',sgs=0;
+const TS=21;
+function P(id){return players.find(p=>p.id===id)}
+
+// ═══════════════════════ POSITIONS ═══════════════════════
+function calcPos(n){
+  const pos={};
+  for(let i=0;i<n;i++){
+    const a=-Math.PI/2+(2*Math.PI*i)/n;
+    pos[i+1]={x:CX+R*Math.cos(a),y:CY+R*Math.sin(a)};
+  }
+  return pos;
+}
+let positions=calcPos(6);
+
+// ═══════════════════════ RENDER ═══════════════════════
+function rHeader(){
+  document.getElementById('roundBadge').textContent=cR===0?'准备阶段':`第 ${cR} 回合`;
+  document.getElementById('phaseBadge').textContent=cP;
+}
+function rSeagulls(){
+  for(let i=0;i<4;i++){
+    const el=document.getElementById('sg'+i);
+    el.className='sg-d'+(i<sgs?' fill':'');
+  }
+}
+function rPips(){
+  const pips=document.getElementById('roundPips');
+  pips.innerHTML='';
+  for(let i=1;i<=3;i++){
+    const d=document.createElement('div');
+    d.className='rpip';d.id='pip-'+i;d.textContent=i;
+    pips.appendChild(d);
+  }
+}
+
+// Board
+function rBoard(){
+  const wrap=document.getElementById('boardWrap');
+  wrap.querySelectorAll('.node').forEach(n=>n.remove());
+  players.forEach((pl,i)=>{
+    const pos=positions[i+1];
+    const node=document.createElement('div');
+    node.className='node';node.id='node-'+(i+1);
+    node.style.left=(pos.x/560*100)+'%';
+    node.style.top=(pos.y/560*100)+'%';
+    const hpDots=Array.from({length:pl.mhp},(_,j)=>`<div class="rhp-d${j>=pl.hp?' lost':''}"></div>`).join('');
+    const itText=pl.items.length?pl.items.map(x=>x.replace(/\(.*\)/,'')).join(' '):'';
+    node.innerHTML=`<div class="node-inner"><div class="node-card" id="nc-${i+1}">
+      <div class="node-face">
+        <div class="emoji">${pl.emoji}</div>
+        <div class="nname" style="color:${pl.color}">${pl.id}</div>
+        <div class="seat">座${pl.seat+1}</div>
+      </div>
+      <div class="node-back" style="background:linear-gradient(135deg,${pl.st==='sea'?'#0a2a38':'#141428'},${pl.st==='sea'?'#062030':'#1a1a36'});border:2.5px solid ${pl.st==='sea'?'var(--sea)':pl.color}">
+        <div class="ricon">${pl.emoji}</div>
+        <div class="rname" style="color:${pl.color}">${pl.id} · ${pl.ab}</div>
+        <div class="rhp">${hpDots}</div>
+        ${itText?`<div class="ritem">${itText}</div>`:''}
+      </div></div></div>`;
+    if(pl.st==='sea')node.classList.add('in-sea');
+    wrap.appendChild(node);
+  });
+}
+
+function clearSvg(){
+  const svg=document.getElementById('relSvg');
+  svg.querySelectorAll('.rel-line,.rel-label,.rel-label-bg').forEach(e=>e.remove());
+}
+
+function drawLines(lines){
+  const svg=document.getElementById('relSvg');
+  clearSvg();
+  if(!lines||!lines.length)return;
+  lines.forEach((ln,idx)=>{
+    const p1=positions[ln.from],p2=positions[ln.to];
+    if(!p1||!p2)return;
+    const dx=p2.x-p1.x,dy=p2.y-p1.y,dist=Math.sqrt(dx*dx+dy*dy),sh=40;
+    const x1=p1.x+(dx/dist)*sh,y1=p1.y+(dy/dist)*sh;
+    const x2=p2.x-(dx/dist)*sh,y2=p2.y-(dy/dist)*sh;
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',x1);line.setAttribute('y1',y1);
+    line.setAttribute('x2',x2);line.setAttribute('y2',y2);
+    line.classList.add('rel-line','line-'+ln.type);
+    line.style.animationDelay=idx*0.12+'s';
+    svg.appendChild(line);
+    if(ln.label){
+      const mx=(x1+x2)/2,my=(y1+y2)/2;
+      const bg=document.createElementNS('http://www.w3.org/2000/svg','rect');
+      const tl=ln.label.length*11+8;
+      bg.setAttribute('x',mx-tl/2);bg.setAttribute('y',my-8);
+      bg.setAttribute('width',tl);bg.setAttribute('height',16);
+      bg.classList.add('rel-label-bg');svg.appendChild(bg);
+      const text=document.createElementNS('http://www.w3.org/2000/svg','text');
+      text.setAttribute('x',mx);text.setAttribute('y',my);
+      text.classList.add('rel-label');text.textContent=ln.label;
+      svg.appendChild(text);
+    }
+  });
+}
+
+function rAction(phase,desc,content,quote){
+  document.getElementById('phaseLabel').textContent=phase;
+  document.getElementById('stepDesc').innerHTML=desc;
+  document.getElementById('actionContent').innerHTML=content||'';
+  if(quote){
+    const qb=document.createElement('div');qb.className='quote-box';
+    qb.textContent='「'+quote+'」';
+    document.getElementById('actionContent').appendChild(qb);
+  }
+  document.getElementById('stepCounter').textContent=`${si+1} / ${TS}`;
+  document.getElementById('prevBtn').disabled=si===0;
+  const nb=document.getElementById('nextBtn');
+  nb.disabled=false;
+  nb.textContent=si>=TS-1?'查看最终结果':'下一步 →';
+}
+
+function rSidebar(entries){
+  const el=document.getElementById('sbEntries');
+  el.innerHTML=entries.map(e=>`<div class="sb-entry">
+    <div class="sb-round">${e.r}</div>
+    <div>${e.txt}</div></div>`).join('')||'<div style="color:var(--text3);font-size:.65rem;">等待开局...</div>';
+}
+
+function rAll(){rHeader();rSeagulls();rBoard();rDeckPanel();}
+
+// ═══════════════════════ COMBAT ═══════════════════════
+function showCombat(att,def,ap,dp,sup,res,cb){
+  const ov=document.getElementById('combatOverlay');ov.classList.remove('hidden');
+  ov.innerHTML=`<div class="combat-modal">
+    <div class="combat-title">⚔️ 打斗！</div>
+    <div class="combat-sides">
+      <div class="combat-side attacker"><div class="combat-side-label">攻击方</div>
+        <div class="combat-fighter">${att}（体型${P(att).size}）</div>
+        <div class="combat-power">${ap}</div><div class="combat-power-label">战力</div>
+        <div class="combat-supporters">${sup.attacker.join('<br>')||'无支援'}</div></div>
+      <div style="display:flex;align-items:center;font-size:1.6rem;color:var(--text3);">VS</div>
+      <div class="combat-side defender"><div class="combat-side-label">防御方</div>
+        <div class="combat-fighter">${def}（体型${P(def).size}）</div>
+        <div class="combat-power">${dp}</div><div class="combat-power-label">战力</div>
+        <div class="combat-supporters">${sup.defender.join('<br>')||'无支援'}</div></div>
+    </div>
+    <div class="combat-result ${res.winner==='attacker'?'win':'lose'}">${res.winner==='attacker'?'攻击方获胜！':'防御方获胜！'}</div>
+    <div class="combat-detail">${res.desc}</div>
+    <button class="combat-close" id="ccb">继续 ▶</button></div>`;
+  document.getElementById('ccb').onclick=()=>{ov.classList.add('hidden');if(cb)cb();rAll();};
+}
+
+// ═══════════════════════ SCORING ═══════════════════════
+function showScoring(){
+  const ov=document.getElementById('scoreOverlay');ov.classList.remove('hidden');
+  const lb={大副:3,夫人:0,法国佬:3,船长:3,先生:3,小孩:3};
+  const sc=players.map(p=>{
+    let ts=0;if(p.id==='船长')ts=6;if(p.id==='先生')ts=8;if(p.id==='小孩')ts=4;
+    let ss=(p.st!=='dead')?p.sv:0;if(p.id==='夫人')ss*=2;
+    return{pl:p.pl,role:p.id,emo:p.emoji,treasure:ts,survive:ss,love:lb[p.id]||0,hate:0,total:ts+ss+(lb[p.id]||0)};
+  });
+  sc.sort((a,b)=>b.total-a.total);
+  const md=['🥇','🥈','🥉','4','5','6'],pc=['gold','silver','bronze'];
+  ov.innerHTML=`<div class="score-dashboard">
+    <div class="score-title">🏆 最终计分</div>
+    <div class="podium">${sc.slice(0,3).map((s,i)=>`<div class="podium-spot ${pc[i]}">
+      <div class="podium-rank">${md[i]}</div><div class="podium-name">${s.pl}</div>
+      <div class="podium-role">${s.role} ${s.emo}</div><div class="podium-score">${s.total} 分</div>
+    </div>`).join('')}</div>
+    <table class="score-table"><thead><tr><th>#</th><th>玩家</th><th>角色</th><th>财宝分</th><th>生存分</th><th>爱人分</th><th>恨人分</th><th>总分</th></tr></thead>
+    <tbody>${sc.map((s,i)=>`<tr class="${i<3?'hl-row':''}"><td>${md[i]}</td><td>${s.pl}</td><td>${s.role}</td>
+      <td>${s.treasure}</td><td>${s.survive}</td><td>+${s.love}</td><td>+${s.hate}</td><td class="score-total">${s.total}</td></tr>`).join('')}</tbody></table>
+    <div style="text-align:center;margin-top:14px;font-size:.78rem;color:var(--text2);line-height:1.7">
+      ⚡ 自恋狂夫人低调存活，生存分翻倍奠定胜局<br>
+      ⚡ 先生虽两次受伤仍存活，美术品翻倍拉高分数<br>
+      ⚡ 船长全员恨他但无人死亡，恨人分全空
+    </div></div>`;
+}
+
+// ═══════════════════════ STEPS ═══════════════════════
+function n(id){const p=P(id);return `<strong style="color:${p.color}">${p.id}（${p.pl}）</strong>`;}
+function g(t){return`<span class="gold">${t}</span>`;}
+function e(t){return`<span class="evil">${t}</span>`;}
+function s(t){return`<span class="success">${t}</span>`;}
+function f(t){return`<span class="fail">${t}</span>`;}
+
+const steps=[
+// 0 — Setup
+{phase:'游戏准备',desc:`6位玩家围坐在圆桌旁，各自抽取角色牌。每人有独特的${g('体型、生存分')}和特殊能力。`,
+ content:'' ,quote:null,state:{},
+ action(){cR=0;cP='角色配置';sgs=0;}},
+// 1 — Seats
+{phase:'座位排定',desc:`救生艇上的座位从${g('船头到船尾')}依次为：<br>${n('大副')} → ${n('夫人')} → ${n('法国佬')} → ${n('船长')} → ${n('先生')} → ${n('小孩')}<br>
+  <span style="font-size:.85rem;color:var(--text2)">船头优先行动和补给，船尾能观察前面再做决策。</span>`,
+ content:'',quote:null,state:{},action(){cP='座位安排';}},
+// 2 — Secret relationships
+{phase:'秘密关系',desc:`每人暗中抽取${g('爱牌')}和${e('恨牌')}。`,
+ content:`<div class="info-box"><div class="ib-title">🕵️ 秘密爱恨关系（游戏结束前不可公开）</div><div class="ib-text">
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;line-height:2">
+     <div>🧔 <strong>大副</strong> &nbsp;❤️ 夫人 &nbsp;💔 船长</div>
+     <div>👩 <strong>夫人</strong> &nbsp;❤️ 自己 &nbsp;💔 小孩</div>
+     <div>👨‍🦱 <strong>法国佬</strong> &nbsp;❤️ 船长 &nbsp;💔 大副</div>
+     <div>👨‍✈️ <strong>船长</strong> &nbsp;❤️ 法国佬 &nbsp;💔 先生</div>
+     <div>🤵 <strong>先生</strong> &nbsp;❤️ 小孩 &nbsp;💔 船长</div>
+     <div>👧 <strong>小孩</strong> &nbsp;❤️ 先生 &nbsp;💔 夫人</div>
+   </div></div></div>`,
+ quote:'夫人是自恋狂；船长和法国佬互相爱慕；船长被两个人恨。',
+ state:{relLines:[
+   {from:1,to:2,type:'love'},{from:1,to:4,type:'hate'},
+   {from:3,to:4,type:'love'},{from:3,to:1,type:'hate'},
+   {from:4,to:3,type:'love'},{from:4,to:5,type:'hate'},
+   {from:5,to:6,type:'love'},{from:5,to:4,type:'hate'},
+   {from:6,to:5,type:'love'},{from:6,to:2,type:'hate'},
+ ],highlightGroup:[1,2,3,4,5,6]},
+ action(){cP='爱恨分配';}},
+// 3 — R1 Supply
+{phase:'第一回合 · 补给',desc:`6人清醒。抽6张资源牌从船头到船尾传递，每人挑1张：<br>
+  ${n('大副')}→水壶 | ${n('夫人')}→${g('珠宝(3分)')} | ${n('法国佬')}→水壶 | ${n('船长')}→${g('现金(2分)')} | ${n('先生')}→救生圈 | ${n('小孩')}→小刀(+1)`,
+ content:'',quote:null,
+ state:{supplyOrder:{order:{1:1,2:2,3:3,4:4,5:5,6:6},cards:{1:6,2:5,3:4,4:3,5:2,6:1},flow:true}},action(){cR=1;cP='补给阶段';drawnSup=supDeck.slice(0,6);
+   P('大副').items=['水壶'];P('夫人').items=['珠宝(3分)'];P('法国佬').items=['水壶'];
+   P('船长').items=['现金(2分)'];P('先生').items=['救生圈'];P('小孩').items=['小刀+1'];}},
+// 4
+{phase:'第一回合 · 行动',desc:`${n('大副')}划船。抽航行牌${g('「顺风」')}——出现第1只海鸥，风平浪静。`,
+ content:'',quote:'我先划船，看看运气。',
+ state:{highlight:1,leader:1},action(){cP='行动阶段';sgs=1;drawnNav.push(navDeck[0]);}},
+// 5
+{phase:'第一回合 · 行动',desc:`${n('夫人')}选择什么都不干，保存体力。`,
+ content:'',quote:'我是自恋狂，活着就行。大副看起来想保护我，先不动声色。',
+ state:{highlight:2},action(){}},
+// 6 — Swap
+{phase:'第一回合 · 行动',desc:`${n('法国佬')}向${n('船长')}提出换位，船长同意。<br>
+  ${g('新座位：大副→夫人→船长→法国佬→先生→小孩')}`,
+ content:'',quote:'我想换到船长旁边，方便后面合作。',
+ state:{highlight:3,relLines:[{from:3,to:4,type:'action',label:'换位'}]},
+ action(){P('法国佬').seat=3;P('船长').seat=2;}},
+// 7 — COMBAT 1
+{phase:'第一回合 · 打斗',desc:`${n('船长')}对${n('先生')}发起${e('抢夺')}！先生拒绝——${e('打斗触发！')}`,
+ content:'',quote:'我恨先生，先挑事。',
+ state:{highlight:4,relLines:[{from:4,to:5,type:'action',label:'抢夺'}]},
+ action(){cP='打斗阶段';},
+ combat:{attacker:'船长',defender:'先生',attackerPower:7,defenderPower:5,
+   sup:{attacker:['法国佬 +6（爱船长）','大副 +8（观望）'],defender:['小孩 +3（爱先生）']},
+   res:{winner:'attacker',desc:'船长方 21 vs 先生方 8。先生和小孩各受1点伤害。船长抢走救生圈。'},
+   after(){P('先生').hp=2;P('小孩').hp=2;P('先生').items=[];P('船长').items=['救生圈','现金(2分)'];}}},
+// 8 — Kid steals
+{phase:'第一回合 · 行动',desc:`${n('小孩')}对${n('夫人')}使用偷窃——${g('小孩偷牌无法被拒绝')}！<br>偷走珠宝(3分)。夫人被偷光。`,
+ content:'',quote:'嘻嘻。',
+ state:{highlight:6,relLines:[{from:6,to:2,type:'action',label:'偷窃'}]},
+ action(){P('小孩').items=['小刀+1','珠宝(3分)'];P('夫人').items=[];}},
+// 9 — R1 end
+{phase:'第一回合 · 结算',desc:`${g('海鸥：1 / 4')}<br>
+  大副 满血(水壶) | 夫人 满血(空手) | 船长 满血(救生圈+现金) | 法国佬 满血(水壶) | 先生 ${f('-1')}(空手) | 小孩 ${f('-1')}(小刀+珠宝)`,
+ content:'',quote:null,state:{round:1,roundDone:true},action(){cP='回合结束';}},
+// 10 — R2 Supply
+{phase:'第二回合 · 补给',desc:`6人清醒，抽6张牌：<br>
+  大副→信号枪 | 夫人→水壶 | 船长→${e('大砍刀(+2)')} | 法国佬→医疗包 | 先生→${g('美术品(4分)')} | 小孩→现金(1分)`,
+ content:'',quote:null,state:{},action(){cR=2;cP='补给阶段';drawnSup=supDeck.slice(0,12);
+   P('大副').items=['水壶','信号枪'];P('夫人').items=['水壶'];P('船长').items=['救生圈','现金(2分)','大砍刀+2'];
+   P('法国佬').items=['水壶','医疗包'];P('先生').items=['美术品(4分)'];P('小孩').items=['小刀+1','珠宝(3分)','现金(1分)'];}},
+// 11 — Storm
+{phase:'第二回合 · 行动',desc:`${n('大副')}划船。抽航行牌${e('「暴风雨」')}——船尾两人${e('堕海！')}<br>
+  海鸥 +1（累计2只）。`,
+ content:'',quote:'夫人被偷光了……算了先划船。',
+ state:{highlight:1,leader:1},action(){cP='行动阶段';sgs=2;P('先生').st='sea';P('小孩').st='sea';drawnNav.push(navDeck[1]);}},
+// 12 — Thirst
+{phase:'第二回合 · 行动',desc:`${n('船长')}划船。抽航行牌${g('「烈日当空」')}——全体口渴！无水壶者受1点伤害。海鸥+1（累计3只）。
+  <br>船长无水壶 → ${e('HP-1')}；先生在海上 → ${e('HP-1')}；小孩在海上 → ${e('HP-1')}`,
+ content:'',quote:'恨的先生掉海里了，爽。',
+ state:{highlight:4,leader:4},action(){sgs=3;drawnNav.push(navDeck[2]);P('船长').hp=2;P('先生').hp=1;P('小孩').hp=1;
+   P('大副').items=P('大副').items.filter(i=>i!=='水壶');P('夫人').items=P('夫人').items.filter(i=>i!=='水壶');
+   P('法国佬').items=P('法国佬').items.filter(i=>i!=='水壶');}},
+// 13 — Heal
+{phase:'第二回合 · 行动',desc:`${n('法国佬')}使用${s('医疗包')}治疗${n('船长')}，船长HP恢复至满。`,
+ content:'',quote:'船长受伤了，我得帮他。',
+ state:{highlight:3,relLines:[{from:3,to:4,type:'action',label:'治疗'}]},
+ action(){P('船长').hp=3;P('法国佬').items=P('法国佬').items.filter(i=>i!=='医疗包');}},
+// 14 — R2 end
+{phase:'第二回合 · 结算',desc:`${g('海鸥：3 / 4')}（再一只就靠岸！）<br>
+  大副 满血(信号枪) | 夫人 满血 | 船长 满血(救生圈+现金+大砍刀) | 法国佬 满血 | 先生 ${f('-2')}(美术品) 🌊 | 小孩 ${f('-2')} 🌊`,
+ content:'',quote:null,state:{round:2,roundDone:true},action(){cP='回合结束';}},
+// 15 — R3 Supply
+{phase:'第三回合 · 补给',desc:`仅4人清醒（先生和小孩在海上无法参与），抽4张牌：<br>
+  大副→珠宝(2分) | 夫人→水壶 | 船长→医疗包 | 法国佬→匕首(+1)`,
+ content:'',quote:null,state:{},action(){cR=3;cP='补给阶段';drawnSup=supDeck.slice(0,16);
+   P('大副').items=['信号枪','珠宝(2分)'];P('夫人').items=['水壶'];
+   P('船长').items=['救生圈','现金(2分)','大砍刀+2','医疗包'];P('法国佬').items=['匕首+1'];}},
+// 16 — Flare gun
+{phase:'第三回合 · 行动',desc:`${n('大副')}使用${g('信号枪')}！指定${n('船长')}——<br>船长必须弃掉最强武器${e('「大砍刀」')}。`,
+ content:'',quote:'船长还有砍刀，必须先削弱他！',
+ state:{highlight:1,relLines:[{from:1,to:4,type:'action',label:'信号枪'}]},
+ action(){cP='行动阶段';P('大副').items=P('大副').items.filter(i=>i!=='信号枪');
+   P('船长').items=P('船长').items.filter(i=>i!=='大砍刀+2');}},
+// 17 — COMBAT 2
+{phase:'第三回合 · 打斗',desc:`${n('船长')}对${n('大副')}发起${e('抢夺')}！大副拒绝——${e('打斗触发！')}`,
+ content:'',quote:'大副你用信号枪搞我！我跟你拼了。',
+ state:{highlight:4,relLines:[{from:4,to:1,type:'action',label:'复仇'}]},
+ combat:{attacker:'船长',defender:'大副',attackerPower:7,defenderPower:8,
+   sup:{attacker:['法国佬 +6（爱船长）'],defender:['夫人 观望']},
+   res:{winner:'attacker',desc:'船长方 13 vs 大副方 8，大副战败！HP-1，珠宝被船长夺走。'},
+   after(){P('大副').hp=2;P('大副').items=[];P('船长').items=[...P('船长').items,'珠宝(2分)'];}}},
+// 18 — Land!
+{phase:'第三回合 · 行动',desc:`${n('法国佬')}划船。抽航行牌${g('「陆地！」')}——${g('第4只海鸥出现！救生艇靠岸，游戏结束！')}`,
+ content:'',quote:'现在结束对我不错。我爱的船长活着，恨的大副刚被打伤。',
+ state:{highlight:3,leader:3},action(){sgs=4;cP='靠岸！';drawnNav.push(navDeck[3]);}},
+// 19 — Rescue
+{phase:'靠岸结算',desc:`${n('船长')}用救生圈救起${n('先生')}。${n('大副')}扔绳子救起${n('小孩')}。<br><br>
+  ${g('全体靠岸！')}进入最终计分——`,
+ content:'',quote:null,state:{},action(){P('先生').st='board';P('小孩').st='board';
+   P('船长').items=P('船长').items.filter(i=>i!=='救生圈');}},
+// 20 — Reveal all
+{phase:'真相揭晓',desc:`所有人的爱恨秘密在此刻公开。`,
+ content:`<div class="info-box"><div class="ib-title">🔓 秘密关系揭晓</div><div class="ib-text">
+   ${players.map((p,i)=>{const lh=loveHate[i];
+     return `<div style="margin:3px 0">${p.emoji} <strong>${p.id}</strong>：❤️ ${lh.l==='自己'?'自己（自恋狂）':lh.l} &nbsp;|&nbsp; 💔 ${lh.h}</div>`;
+   }).join('')}</div></div>`,
+ quote:'原来夫人爱的是自己；船长和法国佬互相爱慕；大副单恋夫人。',
+ state:{relLines:[
+   {from:1,to:2,type:'love',label:'爱'},{from:1,to:4,type:'hate',label:'恨'},
+   {from:3,to:4,type:'love',label:'爱'},{from:3,to:1,type:'hate',label:'恨'},
+   {from:4,to:3,type:'love',label:'爱'},{from:4,to:5,type:'hate',label:'恨'},
+   {from:5,to:6,type:'love',label:'爱'},{from:5,to:4,type:'hate',label:'恨'},
+   {from:6,to:5,type:'love',label:'爱'},{from:6,to:2,type:'hate',label:'恨'},
+ ],highlightGroup:[1,2,3,4,5,6],final:true},
+ action(){}},
+];
+
+// ═══════════════════════ STEP RENDER ═══════════════════════
+function applyStep(st){
+  if(st.action)st.action();
+  // Sidebar
+  const sbe=[];
+  const seatOrder=[];
+  for(let i=0;i<6;i++){const p=players.find(x=>x.seat===i&&x.st==='board');if(p)seatOrder.push(p);}
+  sbe.push({r:'座位',txt:seatOrder.map(p=>p.id).join(' → ')});
+  players.forEach(p=>{
+    if(p.hp<p.mhp)sbe.push({r:p.id,txt:`<span class="sb-dmg">HP ${p.hp}/${p.mhp}</span>${p.st==='sea'?' 🌊':''}`});
+  });
+  players.filter(p=>p.items.length).forEach(p=>{
+    sbe.push({r:p.id,txt:p.items.map(x=>x.replace(/\(.*\)/,'')).join('、')});
+  });
+  if(sgs>0)sbe.push({r:'海鸥',txt:sgs+' / 4'});
+  rSidebar(sbe);
+
+  // Action
+  let content=st.content||'';
+  rAction(st.phase,st.desc||'',content,st.quote||null);
+  rAll();
+
+  // Board state
+  document.querySelectorAll('.node').forEach(n=>n.classList.remove('leader','picked','dimmed','highlighted'));
+  document.querySelectorAll('.badge').forEach(b=>b.remove());
+  document.getElementById('boardWrap').querySelectorAll('.info-tag,.mini-cards').forEach(t=>t.remove());document.querySelectorAll('.supply-flow,.order-badge').forEach(e=>e.remove());
+  clearSvg();
+
+  // Cumulative card flips (show all in final/truth reveal)
+  const finalStep=st.state&&st.state.final;
+  players.forEach((pl,i)=>{
+    const nc=document.getElementById('nc-'+(i+1));
+    if(nc){if(finalStep)nc.classList.add('flipped');else nc.classList.remove('flipped');}
+  });
+
+  // Round pips
+  for(let i=1;i<=3;i++){const p=document.getElementById('pip-'+i);if(p)p.className='rpip';}
+  for(let j=0;j<=si;j++){
+    const s=steps[j].state;if(s.roundDone&&s.round){
+      const p=document.getElementById('pip-'+s.round);if(p)p.classList.add('done');
+    }
+  }
+  if(st.state.round&&!st.state.roundDone){
+    const p=document.getElementById('pip-'+st.state.round);if(p)p.classList.add('cur');
+  }
+
+  // Leader / highlight
+  if(st.state.leader){
+    const n=document.getElementById('node-'+st.state.leader);if(n)n.classList.add('leader');
+  }
+  if(st.state.highlight){
+    const n=document.getElementById('node-'+st.state.highlight);if(n)n.classList.add('highlighted');
+  }
+  if(st.state.highlightGroup){
+    st.state.highlightGroup.forEach(pid=>{
+      const n=document.getElementById('node-'+pid);if(n)n.classList.add('highlighted');
+    });
+  }
+
+  // Lines
+  if(st.state.relLines)drawLines(st.state.relLines);
+
+  // Supply order (must be after clearSvg/cleanup)
+  rSupplyOrder(st.state.supplyOrder||null);
+
+  // Info tags
+  if(st.state.tags){
+    Object.entries(st.state.tags).forEach(([pid,txt])=>{
+      const pos=positions[parseInt(pid)];
+      const node=document.getElementById('node-'+pid);
+      if(!node||!pos)return;
+      const tag=document.createElement('div');
+      tag.className='info-tag tag-info';tag.textContent=txt;
+      const ang=Math.atan2(pos.y-CY,pos.x-CX);
+      const tagX=(pos.x+48*Math.cos(ang))/560*100;
+      const tagY=(pos.y+48*Math.sin(ang))/560*100;
+      tag.style.left=tagX+'%';tag.style.top=tagY+'%';
+      tag.style.transform='translate(-50%,-50%)';
+      document.getElementById('boardWrap').appendChild(tag);
+    });
+  }
+}
+
+// ═══════════════════════ NAV ═══════════════════════
+function nextStep(){
+  if(si>=steps.length-1){showScoring();return;}
+  si++;applyStep(steps[si]);
+  if(steps[si].combat){
+    const c=steps[si].combat;
+    setTimeout(()=>showCombat(c.attacker,c.defender,c.attackerPower,c.defenderPower,c.sup,c.res,c.after),400);
+  }
+}
+function prevStep(){if(si<=0)return;si--;applyStep(steps[si]);}
+
+function startGame(){
+  document.getElementById('setupScreen').style.display='none';
+  document.getElementById('gameScreen').style.display='block';
+  rPips();si=0;applyStep(steps[0]);
+}
+document.addEventListener('keydown',e=>{
+  if(document.getElementById('gameScreen').style.display==='none')return;
+  if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();nextStep();}
+  if(e.key==='ArrowLeft'){e.preventDefault();prevStep();}
+});
+rAll();
+</script>
+</body>
+</html>

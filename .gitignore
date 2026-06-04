@@ -1,0 +1,8 @@
+# Screenshots & temp scripts
+*.png
+screenshots.*
+deck_screenshots.*
+
+# OS files
+.DS_Store
+Thumbs.db
